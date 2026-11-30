@@ -139,7 +139,7 @@ adb install -r gen/android/app/build/outputs/apk/universal/debug/app-universal-d
 |---|---|
 | `crates/glowmote-core` | Protocol encoders, pure bytes, no I/O. Tests use captured packets. |
 | `crates/glowmote-ble` | BLE transport via [btleplug](https://github.com/deviceplug/btleplug), or blec on Android: scanning and a connection that stays open across commands. |
-| `crates/glowmote-control` | `Controller`: the shared light connection and the command set the app and proxy expose. |
+| `crates/glowmote-control` | `Controller`: the shared light connection and the command set the app and proxy expose. The default `ble` feature supplies the btleplug/blec radio. Build with `default-features = false` and implement `Radio` and `Link` to use another stack, such as NimBLE on an ESP32. |
 | `crates/glowmote-app` | Tauri 2 desktop app; the UI is plain HTML/JS in `ui/`, no npm. |
 | `crates/glowmote-audio` | Microphone loudness via [cpal](https://github.com/RustAudio/cpal), for music mode on desktop. |
 | `crates/glowmote-proxy` | `glowmote-proxy` binary: the commands over HTTP, plus the app's UI for browsers. |

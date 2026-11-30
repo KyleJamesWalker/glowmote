@@ -4,9 +4,13 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+default = ["ble"]
+ble = ["dep:glowmote-ble"]
+
 [dependencies]
 anyhow = "1.0.104"
-glowmote-ble = { path = "../glowmote-ble" }
+glowmote-ble = { path = "../glowmote-ble", optional = true }
 glowmote-core = { path = "../glowmote-core" }
 serde = { version = "1.0.229", features = ["derive"] }
 thiserror = "2.0.21"
