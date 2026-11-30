@@ -3,9 +3,13 @@
 use std::future::Future;
 use std::time::Duration;
 
-use glowmote_ble::{Found, Light};
 use glowmote_core::{Rgb, ideal};
 use tokio::sync::Mutex;
+
+#[cfg(feature = "ble")]
+mod ble;
+#[cfg(feature = "ble")]
+pub use ble::Ble;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -33,7 +37,8 @@ impl From<Error> for String {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// Finds and opens lights. [`Ble`] is the real one; tests substitute a fake.
+/// Finds and opens lights. The `ble` feature provides `Ble` for desktop and Android; tests
+/// and other targets supply their own.
 pub trait Radio: Send + Sync + 'static {
     type Found: Clone + Send;
     type Link: Link;
@@ -49,7 +54,7 @@ pub trait Radio: Send + Sync + 'static {
     ) -> impl Future<Output = anyhow::Result<Self::Link>> + Send;
 }
 
-/// An open connection, as [`glowmote_ble::Light`] provides it.
+/// An open connection, as `glowmote_ble::Light` provides it.
 pub trait Link: Send + 'static {
     fn name(&self) -> &str;
     fn send(
@@ -105,65 +110,9 @@ pub struct LightInfo {
     pub firmware: [Option<String>; 2],
 }
 
-pub struct Ble;
-
-impl Radio for Ble {
-    type Found = Found;
-    type Link = Light;
-
-    fn name(found: &Found) -> &str {
-        &found.name
-    }
-
-    async fn scan(&self, duration: Duration) -> anyhow::Result<Vec<Found>> {
-        glowmote_ble::scan(duration).await
-    }
-
-    async fn connect(&self, found: Found) -> anyhow::Result<Light> {
-        Light::connect(found).await
-    }
-}
-
-impl Link for Light {
-    fn name(&self) -> &str {
-        &self.name
-    }
-
-    async fn send(&mut self, plain: &ideal::Packet) -> anyhow::Result<Option<String>> {
-        Light::send(self, plain).await
-    }
-
-    async fn send_unacked(&mut self, plain: &ideal::Packet) -> anyhow::Result<()> {
-        Light::send_unacked(self, plain).await
-    }
-
-    async fn send_scene(&mut self, header: &ideal::Packet, frame: &[u8]) -> anyhow::Result<bool> {
-        Light::send_scene(self, header, frame).await
-    }
-
-    async fn send_diy_upload(&mut self, upload: &ideal::DiyUpload) -> anyhow::Result<bool> {
-        Light::send_diy_upload(self, upload).await
-    }
-
-    async fn send_rhythm(&mut self, plain: &ideal::Packet) -> anyhow::Result<()> {
-        Light::send_rhythm(self, plain).await
-    }
-
-    async fn disconnect(self) -> anyhow::Result<()> {
-        Light::disconnect(self).await
-    }
-
-    async fn info(&mut self) -> anyhow::Result<LightInfo> {
-        Ok(LightInfo {
-            name: self.name.clone(),
-            model: self.read_model().await?,
-            firmware: self.versions().await?,
-        })
-    }
-}
-
 /// Holds the last scan and at most one open light. Commands queue on the light's lock in
 /// arrival order, so writes from concurrent callers never interleave.
+#[cfg(feature = "ble")]
 pub struct Controller<R: Radio = Ble> {
     radio: R,
     scan_time: Duration,
@@ -171,6 +120,17 @@ pub struct Controller<R: Radio = Ble> {
     light: Mutex<Option<R::Link>>,
 }
 
+/// Holds the last scan and at most one open light. Commands queue on the light's lock in
+/// arrival order, so writes from concurrent callers never interleave.
+#[cfg(not(feature = "ble"))]
+pub struct Controller<R: Radio> {
+    radio: R,
+    scan_time: Duration,
+    found: Mutex<Vec<R::Found>>,
+    light: Mutex<Option<R::Link>>,
+}
+
+#[cfg(feature = "ble")]
 impl Controller<Ble> {
     pub fn new(scan_time: Duration) -> Self {
         Self::with_radio(Ble, scan_time)
