@@ -33,6 +33,9 @@ Covers BLE controllers that advertise as `ISP-*` or `IDL-*` and pair with the An
 
 The vendor app references a `…9602` read characteristic, but `ISP-50542B` does not expose one.
 
+Write the notify CCCD with a response. `ISP-50542B` ignores a CCCD written without response and
+then sends no acks or versions. Seen from NimBLE on an ESP32-S3 on 2026-11-30.
+
 The app also references `0000fee9` as an alternative service UUID for other product lines.
 
 ## Encryption
@@ -163,6 +166,10 @@ app's `modelIndex` 10, 11 and 12 map to effects 7, 8 and 9, 13–19 to 0–6, an
 | 10 | jump: whole strip one color at a time |
 | 11 | breathe through the colors |
 
+Each color gets one band of the light's configured LED count. On `ISP-50542B` 2 colors showed as one
+color across the strip, and 7 colors showed as about 3 bands, so its count is longer than its strip.
+Repeating a palette up to 7 colors keeps every color on the strip.
+
 ### `DOOD` (DIY pixels)
 
 Built by `BleProtocol.graffiti`. Acked with `DOODOK`.
@@ -183,6 +190,9 @@ The DIY brightness slider sends nothing by itself; the value rides on the next `
 enters DIY with `DEN 00` and leaves with `DSTOP`; neither is acked. Per the `TR2309` firmware,
 `DEN 00` backs up and clears the canvas, `DSTOP 00` restores the previous mode and discards the
 drawing, and `DSTOP 01` leaves the drawing showing.
+
+While a drawing is up, the light acknowledges a `MULT` scene through `MULTCPOK` but keeps showing
+the drawing. Send `DSTOP` first. Seen on `ISP-50542B` on 2026-11-30.
 
 **Brightness has no command.** The app scales the RGB channels: red at 100% → `ff`, ~50% →
 `7f`–`89`, 0% → `02`. A lit channel never drops below `02`.

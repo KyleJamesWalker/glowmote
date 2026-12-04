@@ -457,6 +457,12 @@ const SCENE_PRESETS = [
   ["Ice", ["#ffffff", "#30b0ff"]],
 ];
 const MAX_SCENE_COLORS = 7;
+// The light gives each color one band of its configured LED count, so on a shorter strip the
+// last colors never show. Repeating the palette up to the limit keeps every color on the strip.
+const fillBands = (colors) => Array.from(
+  { length: colors.length * Math.floor(MAX_SCENE_COLORS / colors.length) },
+  (_, i) => colors[i % colors.length],
+);
 
 function sceneColors() {
   return [...$("scene-colors").querySelectorAll("input")].map((input) => input.value);
@@ -519,7 +525,7 @@ $("scene-presets").replaceChildren(...SCENE_PRESETS.map(([name, colors]) => {
   duo.style.setProperty("--stops", stops(colors));
   button.append(duo, name);
   button.addEventListener("click", () => {
-    setSceneColors(colors);
+    setSceneColors(fillBands(colors));
     playScene();
   });
   return button;
@@ -541,7 +547,7 @@ $("scene-remove").addEventListener("click", () => {
   setSceneColors(sceneColors().slice(0, -1));
   resendScene();
 });
-setSceneColors(SCENE_PRESETS[1][1]);
+setSceneColors(fillBands(SCENE_PRESETS[1][1]));
 $("scene-play").addEventListener("click", playScene);
 
 // Timers: the light cannot report its timers, so the last saved ones are remembered here.
